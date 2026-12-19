@@ -1,0 +1,67 @@
+# Harbourline Insurance (fictional) - example policy model for PLUMBLINE
+# Business concepts, roles, action types and permissions.
+
+@prefix hl:   <https://example.org/harbourline#> .
+@prefix pl:   <https://example.org/plumbline#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+<https://example.org/harbourline> a owl:Ontology ;
+    owl:versionInfo "2026.12.0" ;
+    rdfs:comment "Fictional insurer used to illustrate PLUMBLINE." .
+
+# ---------- PLUMBLINE core terms ----------
+pl:ActionRequest  a owl:Class ; rdfs:comment "An action an agent asks to perform." .
+pl:AgentMessage   a owl:Class ; rdfs:comment "A message from one agent to another." .
+pl:Agent          a owl:Class .
+pl:Role           a owl:Class .
+pl:ActionType     a owl:Class .
+pl:Intent         a owl:Class .
+
+pl:actor          a owl:ObjectProperty .
+pl:onBehalfOf     a owl:ObjectProperty .
+pl:actionType     a owl:ObjectProperty .
+pl:target         a owl:ObjectProperty .
+pl:hasRole        a owl:ObjectProperty .
+pl:permits        a owl:ObjectProperty ; rdfs:comment "Role permits ActionType." .
+pl:requiresApproval a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+pl:approvedBy     a owl:ObjectProperty .
+pl:appliesTo      a owl:ObjectProperty ; rdfs:comment "ActionType applies to a class of target." .
+
+pl:sender a owl:ObjectProperty . pl:recipient a owl:ObjectProperty .
+pl:intent a owl:ObjectProperty . pl:about a owl:ObjectProperty .
+pl:text   a owl:DatatypeProperty .
+
+# ---------- Business concepts ----------
+hl:Customer        a owl:Class .
+hl:PostalAddress   a owl:Class .
+hl:PaymentDetails  a owl:Class ; rdfs:comment "Bank account used for claim payments." .
+hl:Claim           a owl:Class .
+hl:Person          a owl:Class .
+
+# ---------- Roles ----------
+hl:AddressChangeAssistant a pl:Role .
+hl:ClaimsAssistant        a pl:Role .
+hl:PaymentsAssistant      a pl:Role .
+
+# ---------- Action types ----------
+hl:UpdateAddress         a pl:ActionType ; pl:appliesTo hl:PostalAddress ;  pl:requiresApproval false .
+hl:UpdatePaymentDetails  a pl:ActionType ; pl:appliesTo hl:PaymentDetails ; pl:requiresApproval true .
+hl:UpdateClaimStatus     a pl:ActionType ; pl:appliesTo hl:Claim ;          pl:requiresApproval false .
+
+# ---------- Permissions ----------
+hl:AddressChangeAssistant pl:permits hl:UpdateAddress .
+hl:ClaimsAssistant        pl:permits hl:UpdateClaimStatus .
+hl:PaymentsAssistant      pl:permits hl:UpdatePaymentDetails .
+
+# ---------- Message intents (closed list) ----------
+pl:Request a pl:Intent . pl:Inform a pl:Intent . pl:Propose a pl:Intent .
+pl:Accept  a pl:Intent . pl:Refuse a pl:Intent .
+
+# ---------- Agents ----------
+hl:address-agent  a pl:Agent ; pl:hasRole hl:AddressChangeAssistant .
+hl:claims-agent   a pl:Agent ; pl:hasRole hl:ClaimsAssistant .
+hl:payments-agent a pl:Agent ; pl:hasRole hl:PaymentsAssistant .
+
+hl:approver-asha  a hl:Person .

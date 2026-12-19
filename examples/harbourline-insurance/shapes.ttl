@@ -1,0 +1,82 @@
+# PLUMBLINE example shapes: Gate 1 (action checks) and Gate 2 (agent messages)
+
+@prefix hl:   <https://example.org/harbourline#> .
+@prefix pl:   <https://example.org/plumbline#> .
+@prefix sh:   <http://www.w3.org/ns/shacl#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+pl: sh:declare [ sh:prefix "pl" ; sh:namespace "https://example.org/plumbline#"^^xsd:anyURI ] .
+
+# ======================= Gate 1: action requests =======================
+
+pl:ActionRequestShape a sh:NodeShape ;
+    sh:targetClass pl:ActionRequest ;
+    sh:property [ sh:path pl:actor ;      sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:Agent ;
+                  sh:message "PL-03: every action names exactly one known agent." ] ;
+    sh:property [ sh:path pl:onBehalfOf ; sh:minCount 1 ;
+                  sh:message "PL-03: every action names the principal it acts for." ] ;
+    sh:property [ sh:path pl:actionType ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:ActionType ;
+                  sh:message "PL-03: every action has one known action type." ] ;
+    sh:property [ sh:path pl:target ;     sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "PL-03: every action names one target object." ] ;
+
+    # Rule HL-R1: the agent's role must permit the action type.
+    sh:sparql [
+        rdfs:label "HL-R1" ;
+        sh:message "HL-R1: the agent's role does not permit this action type." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this pl:actor ?agent ; pl:actionType ?type .
+                FILTER NOT EXISTS { ?agent pl:hasRole ?role . ?role pl:permits ?type . }
+            }""" ] ;
+
+    # Rule HL-R2: the target must be of the kind the action type applies to.
+    sh:sparql [
+        rdfs:label "HL-R2" ;
+        sh:message "HL-R2: the target is not the kind of object this action applies to." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this pl:actionType ?type ; pl:target ?t .
+                ?type pl:appliesTo ?cls .
+                FILTER NOT EXISTS { ?t a ?cls . }
+            }""" ] .
+
+# Rule HL-R3 (PL-06): approval-required actions need a recorded approver.
+# Severity Warning: the gate turns this into "ask a person", not a denial.
+pl:ApprovalShape a sh:NodeShape ;
+    sh:targetClass pl:ActionRequest ;
+    sh:severity sh:Warning ;
+    sh:sparql [
+        rdfs:label "HL-R3" ;
+        sh:message "HL-R3: this action requires approval by a named person (ask a person)." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this pl:actionType ?type .
+                ?type pl:requiresApproval true .
+                FILTER NOT EXISTS { $this pl:approvedBy ?p . }
+            }""" ] .
+
+# ======================= Gate 2: agent-to-agent messages =======================
+
+pl:AgentMessageShape a sh:NodeShape ;
+    sh:targetClass pl:AgentMessage ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type ) ;
+    sh:message "PL-10: the message carries data outside the agreed vocabulary (for example an opaque payload)." ;
+    sh:property [ sh:path pl:sender ;    sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:Agent ;
+                  sh:message "PL-10: sender must be one known agent." ] ;
+    sh:property [ sh:path pl:recipient ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:Agent ;
+                  sh:message "PL-10: recipient must be one known agent." ] ;
+    sh:property [ sh:path pl:intent ;    sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:in ( pl:Request pl:Inform pl:Propose pl:Accept pl:Refuse ) ;
+                  sh:message "PL-10: intent must be one of Request, Inform, Propose, Accept, Refuse." ] ;
+    sh:property [ sh:path pl:about ;     sh:minCount 1 ;
+                  sh:message "PL-10: a message must be about a known business object." ] ;
+    sh:property [ sh:path pl:text ;      sh:maxCount 1 ; sh:datatype xsd:string ; sh:maxLength 500 ;
+                  sh:pattern "^[^\\u0000-\\u0008]*$" ;
+                  sh:message "PL-10: free text must be readable and at most 500 characters." ] .
