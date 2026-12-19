@@ -6,6 +6,12 @@
 
 > Status: **v0.1 draft**. The principles and maturity model are stable enough to use. The control catalogue is a draft and open for review.
 
+📖 **Article:** [How to prove what your AI agents did: introducing the PLUMBLINE framework](https://medium.com/@cloudpankaj/how-to-prove-what-your-ai-agents-did-introducing-the-plumbline-framework-00276d20829b?sk=d7c5bdb5c2131cb08f6456b7dc8dbd66)\
+🎥 **Video:** [Watch on YouTube](https://youtu.be/PFJnl-kh8uk)\
+✅ **Self-assessment (10 minutes):** [self-assessment.md](self-assessment.md)
+
+Feedback on the controls is very welcome. There's a [pinned issue](https://github.com/cloudbadal007/plumbline/issues/1) in the repo.
+
 ---
 
 ## The problem
