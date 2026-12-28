@@ -3,11 +3,11 @@
 @prefix hl: <https://example.org/harbourline#> .
 @prefix pl: <https://example.org/plumbline#> .
 
-# Business objects
+# Business objects (in a real deployment, ownership comes from the system of record)
 hl:customer-1042         a hl:Customer .
-hl:address-1042          a hl:PostalAddress .
-hl:payment-details-1042  a hl:PaymentDetails .
-hl:claim-77810           a hl:Claim .
+hl:address-1042          a hl:PostalAddress ;  pl:belongsTo hl:customer-1042 .
+hl:payment-details-1042  a hl:PaymentDetails ; pl:belongsTo hl:customer-1042 .
+hl:claim-77810           a hl:Claim ;          pl:belongsTo hl:customer-1042 .
 
 # ---------- Gate 1: action requests ----------
 

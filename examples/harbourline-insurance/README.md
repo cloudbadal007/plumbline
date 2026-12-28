@@ -6,11 +6,28 @@ A small, runnable example of PLUMBLINE Gates 1, 2 and 3 for a fictional insurer.
 
 | File | Purpose |
 |---|---|
-| `policy.ttl` | Policy model: business concepts, roles, action types, permissions, approval rules, agents |
-| `shapes.ttl` | SHACL shapes: Gate 1 rules (HL-R1 to HL-R3) and Gate 2 message shapes |
-| `scenarios.ttl` | Five action requests and three agent messages |
+| `policy.ttl` | Policy model: business concepts, roles, action types, permissions, approval rules, agents, approvers, required rules |
+| `shapes.ttl` | SHACL shapes: Gate 1 rules (HL-R1 to HL-R5) and Gate 2 message shapes |
+| `scenarios.ttl` | Business objects and their owners, five action requests and three agent messages |
 | `run_checks.py` | Checks each item, prints the decision and writes PROV-O evidence; fails closed on errors |
-| `tests/test_gates.py` | 19 tests: expected decisions, must-fail cases, fail-closed, evidence, policy consistency |
+| `tests/test_gates.py` | 70 tests: expected decisions, must-fail cases, fail-closed, evidence, policy consistency, fail-open regressions |
+
+## Gate 1 rules
+
+| Rule | What it checks | If it fails |
+|---|---|---|
+| HL-R1 | The agent's role permits the action type | Deny |
+| HL-R2 | The target is the kind of object the action applies to, and only that kind | Deny |
+| HL-R3 | An approval-required action has a recorded approver | Ask a person |
+| HL-R4 | Every recorded approver is a known person authorised for this action type, and is not the acting agent | Deny |
+| HL-R5 | The target is recorded as belonging to the customer the agent acts for, and to nobody else | Deny |
+
+Some things are denied whatever these rules say:
+
+- Anything that is not recognisably one action request or one agent message (PL-05).
+- Everything, if a rule the policy model requires is missing or switched off (PL-05).
+- An action type whose policy doesn't clearly say what it applies to or whether it needs approval (PL-05).
+- A request carrying anything outside the agreed vocabulary, such as a role or permission for itself (PL-03).
 
 ## Run it
 
@@ -65,5 +82,9 @@ python -m pytest -q tests
 ## Simplifications
 
 This example checks requests in a script. In a real deployment, Gate 1 runs inside a pre-tool hook, MCP gateway or SDK guardrail, and Gate 2 inside the governed messaging channel. See [reference-implementation.md](../../reference-implementation.md).
+
+Approvals and ownership are also simplified: here they are read from the example files. In a real deployment they must come from trusted systems (for example the approval workflow and the system of record), not from the agent's request.
+
+The check for encoded text in messages is a heuristic: it rejects any unbroken run of more than 30 characters. That also rejects long web addresses, and it won't catch encoded data split into short pieces.
 
 All names, objects and data in this example are fictional.

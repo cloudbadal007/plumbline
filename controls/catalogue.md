@@ -46,12 +46,12 @@ Each control has a purpose, the maturity level it belongs to, an implementation 
 
 ### PL-05 Fail closed
 - **Purpose:** an error in the check never becomes permission.
-- **Pattern:** gate errors and timeouts block the action and record the failure.
-- **Evidence:** a test showing a forced validator failure blocks the action.
+- **Pattern:** gate errors and timeouts block the action and record the failure; requests the gate doesn't recognise are denied and recorded.
+- **Evidence:** a test showing a forced validator failure blocks the action; a test showing an unrecognised request is denied.
 
 ### PL-06 Human approval for high-risk actions
 - **Purpose:** effective human oversight where the risk warrants it.
-- **Pattern:** the policy model marks action types as approval-required; Gate 1 returns *ask*; the approver's identity and decision are recorded.
+- **Pattern:** the policy model marks action types as approval-required; Gate 1 returns *ask*; the approver's identity and decision are recorded. Approvers must be authorised for that action type and cannot be the acting agent.
 - **Evidence:** the list of approval-required actions; approval records with approver and time.
 
 ### PL-07 Explained denials and safer inputs

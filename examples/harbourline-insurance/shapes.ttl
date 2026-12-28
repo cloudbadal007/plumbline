@@ -7,7 +7,8 @@
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
 
-pl: sh:declare [ sh:prefix "pl" ; sh:namespace "https://example.org/plumbline#"^^xsd:anyURI ] .
+pl: sh:declare [ sh:prefix "pl" ; sh:namespace "https://example.org/plumbline#"^^xsd:anyURI ] ,
+               [ sh:prefix "hl" ; sh:namespace "https://example.org/harbourline#"^^xsd:anyURI ] .
 
 # ======================= Gate 1: action requests =======================
 
@@ -15,8 +16,8 @@ pl:ActionRequestShape a sh:NodeShape ;
     sh:targetClass pl:ActionRequest ;
     sh:property [ sh:path pl:actor ;      sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:Agent ;
                   sh:message "PL-03: every action names exactly one known agent." ] ;
-    sh:property [ sh:path pl:onBehalfOf ; sh:minCount 1 ;
-                  sh:message "PL-03: every action names the principal it acts for." ] ;
+    sh:property [ sh:path pl:onBehalfOf ; sh:minCount 1 ; sh:maxCount 1 ;
+                  sh:message "PL-03: every action names exactly one principal it acts for." ] ;
     sh:property [ sh:path pl:actionType ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:ActionType ;
                   sh:message "PL-03: every action has one known action type." ] ;
     sh:property [ sh:path pl:target ;     sh:minCount 1 ; sh:maxCount 1 ;
@@ -43,6 +44,41 @@ pl:ActionRequestShape a sh:NodeShape ;
                 $this pl:actionType ?type ; pl:target ?t .
                 ?type pl:appliesTo ?cls .
                 FILTER NOT EXISTS { ?t a ?cls . }
+            }""" ] ;
+    sh:sparql [
+        rdfs:label "HL-R2 (one kind)" ;
+        sh:message "HL-R2: the target is recorded as more than one kind of object." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this pl:target ?t .
+                ?t a ?kind , ?other .
+                FILTER (?kind != ?other)
+            }""" ] .
+
+# PL-03: a request is only a claim. It may not carry anything else, such as a role or a permission for itself.
+pl:RequestVocabularyShape a sh:NodeShape ;
+    sh:targetClass pl:ActionRequest ;
+    sh:closed true ;
+    sh:ignoredProperties ( rdf:type pl:actor pl:onBehalfOf pl:actionType pl:target pl:approvedBy ) ;
+    sh:message "PL-03: the request carries data outside the agreed vocabulary." ;
+    sh:property [ sh:path rdf:type ; sh:maxCount 1 ;
+                  sh:message "PL-03: a request is an action request and nothing else." ] .
+
+# PL-05: a gap in the policy model never becomes permission.
+pl:PolicyGapShape a sh:NodeShape ;
+    sh:targetClass pl:ActionRequest ;
+    sh:severity sh:Violation ;
+    sh:sparql [
+        rdfs:label "PL-05 (policy gap)" ;
+        sh:message "PL-05: the policy doesn't clearly say what this action type applies to or whether it needs approval; failing closed." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this pl:actionType ?type .
+                OPTIONAL { ?type pl:appliesTo ?cls . }
+                OPTIONAL { ?type pl:requiresApproval ?needed . }
+                FILTER (!BOUND(?cls) || !BOUND(?needed) || !(sameTerm(?needed, true) || sameTerm(?needed, false)))
             }""" ] .
 
 # Rule HL-R3 (PL-06): approval-required actions need a recorded approver.
@@ -61,6 +97,55 @@ pl:ApprovalShape a sh:NodeShape ;
                 FILTER NOT EXISTS { $this pl:approvedBy ?p . }
             }""" ] .
 
+# Rule HL-R4 (PL-06): every recorded approver must be authorised, and nobody approves their own action.
+pl:ApproverShape a sh:NodeShape ;
+    sh:targetClass pl:ActionRequest ;
+    sh:severity sh:Violation ;
+    sh:sparql [
+        rdfs:label "HL-R4 (self-approval)" ;
+        sh:message "HL-R4: the acting agent cannot approve its own action." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this pl:actor ?agent ; pl:approvedBy ?agent .
+            }""" ] ;
+    sh:sparql [
+        rdfs:label "HL-R4 (authority)" ;
+        sh:message "HL-R4: every approver must be a known person authorised to approve this action type." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this pl:approvedBy ?p .
+                FILTER NOT EXISTS { $this pl:actionType ?type . ?p a hl:Person ; pl:mayApprove ?type .
+                                    FILTER (?p != $this) }
+            }""" ] .
+
+# Rule HL-R5: the target must belong to the customer the agent acts for, and to nobody else.
+# No recorded owner means no.
+pl:OwnershipShape a sh:NodeShape ;
+    sh:targetClass pl:ActionRequest ;
+    sh:severity sh:Violation ;
+    sh:sparql [
+        rdfs:label "HL-R5" ;
+        sh:message "HL-R5: the target is not recorded as belonging to the customer this action is for." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT $this WHERE {
+                $this pl:target ?t .
+                FILTER NOT EXISTS { $this pl:onBehalfOf ?customer . ?customer a hl:Customer .
+                                    ?t pl:belongsTo ?customer . FILTER (?t != $this) }
+            }""" ] ;
+    sh:sparql [
+        rdfs:label "HL-R5 (one owner)" ;
+        sh:message "HL-R5: the target has more than one recorded owner." ;
+        sh:prefixes pl: ;
+        sh:select """
+            SELECT DISTINCT $this WHERE {
+                $this pl:target ?t .
+                ?t pl:belongsTo ?owner , ?other .
+                FILTER (?owner != ?other)
+            }""" ] .
+
 # ======================= Gate 2: agent-to-agent messages =======================
 
 pl:AgentMessageShape a sh:NodeShape ;
@@ -68,6 +153,10 @@ pl:AgentMessageShape a sh:NodeShape ;
     sh:closed true ;
     sh:ignoredProperties ( rdf:type ) ;
     sh:message "PL-10: the message carries data outside the agreed vocabulary (for example an opaque payload)." ;
+    sh:property [ sh:path rdf:type ;     sh:maxCount 1 ;
+                  sh:message "PL-10: a message is an agent message and nothing else." ] ;
+    sh:property [ sh:path pl:sender ;    sh:disjoint pl:recipient ;
+                  sh:message "PL-10: an agent cannot send a message to itself." ] ;
     sh:property [ sh:path pl:sender ;    sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:Agent ;
                   sh:message "PL-10: sender must be one known agent." ] ;
     sh:property [ sh:path pl:recipient ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pl:Agent ;
@@ -75,8 +164,11 @@ pl:AgentMessageShape a sh:NodeShape ;
     sh:property [ sh:path pl:intent ;    sh:minCount 1 ; sh:maxCount 1 ;
                   sh:in ( pl:Request pl:Inform pl:Propose pl:Accept pl:Refuse ) ;
                   sh:message "PL-10: intent must be one of Request, Inform, Propose, Accept, Refuse." ] ;
-    sh:property [ sh:path pl:about ;     sh:minCount 1 ;
+    sh:property [ sh:path pl:about ;     sh:minCount 1 ; sh:class pl:BusinessObject ;
                   sh:message "PL-10: a message must be about a known business object." ] ;
     sh:property [ sh:path pl:text ;      sh:maxCount 1 ; sh:datatype xsd:string ; sh:maxLength 500 ;
                   sh:pattern "^[^\\u0000-\\u0008]*$" ;
-                  sh:message "PL-10: free text must be readable and at most 500 characters." ] .
+                  sh:message "PL-10: free text must be readable and at most 500 characters." ] ;
+    # A heuristic: ordinary words are short, encoded data usually comes as one long unbroken run.
+    sh:property [ sh:path pl:text ;      sh:pattern "^\\s*(\\S{1,30}\\s+)*\\S{0,30}$" ;
+                  sh:message "PL-10: free text must not contain an unbroken run of more than 30 characters." ] .
