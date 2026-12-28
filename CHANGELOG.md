@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.1 (draft) – Unreleased
+## v0.1.1 (draft) – 28 December 2026
 
 The Harbourline Insurance example previously returned ALLOW in cases it should have denied. These are now denied:
 
